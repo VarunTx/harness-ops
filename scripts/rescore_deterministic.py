@@ -8,9 +8,9 @@ Prints, per run, the LLM-judge score next to the deterministic score and lists
 every answer where they disagree. Disagreements are where to look first when
 hand-checking the judge.
 
-Works for every dataset in eval_stats.DATASETS (dev, holdout, v2-dev,
-v2-holdout); the dataset is read from each file's `dataset` field. Tool checks
-(v2) use the `tool_steps` saved with each answer and fail if it is missing.
+Works for every dataset in eval_stats.DATASETS; the dataset is read from each
+file's `dataset` field. Tool checks use the `tool_steps` saved with each answer
+and fail if it is missing.
 """
 from __future__ import annotations
 

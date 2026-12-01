@@ -20,8 +20,6 @@ sys.path.insert(0, str(ROOT / "backend"))
 DATASETS = {
     "dev": ROOT / "backend" / "eval_dataset.json",
     "holdout": ROOT / "backend" / "holdout_dataset.json",
-    "v2-dev": ROOT / "backend" / "datasets" / "v2_dev.json",
-    "v2-holdout": ROOT / "backend" / "datasets" / "v2_holdout.json",
 }
 
 
@@ -30,8 +28,8 @@ def detect_dataset(run: dict, label: str) -> str:
 
     Files saved before the field existed are named `holdout-<tag>-...` or
     `<tag>-...`. Prefixes must be followed by `-` and longer names are tried
-    first, so `v2-20261021-112611.json` (harness v2 on the dev set) stays `dev`
-    and is not mistaken for the `v2-dev` dataset.
+    first, so a run of harness v2 on the dev set (`v2-20261021-112611.json`)
+    stays `dev` even if a dataset named `v2-...` is added later.
     """
     recorded = run.get("dataset")
     if recorded:
@@ -130,14 +128,11 @@ def pct(x: float) -> str:
     return f"{100 * x:.1f}%"
 
 
-V2_HOLDOUT_HASH_FILE = ROOT / "benchmark" / "v2_holdout.sha256"
-
-
 def file_sha256(path: Path) -> str:
     return hashlib.sha256(Path(path).read_bytes()).hexdigest()
 
 
-def recorded_sha256(hash_file: Path = V2_HOLDOUT_HASH_FILE) -> str:
+def recorded_sha256(hash_file: Path) -> str:
     """The hash on the first non-comment line of a `sha256sum`-style file."""
     for line in Path(hash_file).read_text(encoding="utf-8").splitlines():
         if line.strip() and not line.startswith("#"):

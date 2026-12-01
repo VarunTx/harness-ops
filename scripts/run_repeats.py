@@ -3,10 +3,6 @@
 
     backend/.venv/bin/python scripts/run_repeats.py \\
         --tags v0-baseline v3-answer-fix --datasets dev holdout -n 5
-    backend/.venv/bin/python scripts/run_repeats.py \\
-        --tags v3-answer-fix v4-billing-policy --datasets v2-dev v2-holdout -n 5
-
-The v2 datasets need the `v4-billing-policy` tag, which scripts/make_v2_harness.py creates.
 
 Isolation, so repeated runs measure the same thing every time:
 - The harness repo is cloned into a temporary directory; your live ./harness
@@ -131,8 +127,7 @@ def main() -> int:
             return 1
         missing = missing_tags(args.harness_repo, args.tags)
         if missing:
-            print(f"Harness tag(s) not found in {args.harness_repo}: {', '.join(missing)}. "
-                  "For v4-billing-policy run scripts/make_v2_harness.py first.", file=sys.stderr)
+            print(f"Harness tag(s) not found in {args.harness_repo}: {', '.join(missing)}.", file=sys.stderr)
             return 1
         run_batch(args.harness_repo, args.tags, args.datasets, args.n, args.force)
 

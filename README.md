@@ -6,6 +6,8 @@
 [![Python 3.11](https://img.shields.io/badge/python-3.11-blue.svg)](backend/requirements.txt)
 [![Next.js 16](https://img.shields.io/badge/Next.js-16-black.svg)](frontend/package.json)
 
+> **Status: finished prototype (December 2026).** HarnessOps is where I worked out a method: treat an agent's instructions and memory as versioned files, change them only through reviewed diffs, and keep a change only if an evaluation shows it helps. Its subject is a fictional product, so it shows the method, not real-world impact. The method continues on real data in **[Orchestra Review](https://github.com/VarunTx/orchestra-review)**, which finds the mistakes coding agents repeat in their own session logs, proposes lessons for human review, and measures each lesson with a randomized holdout. Parked work lives on branches `parked/v2-scenarios` (46 synthetic policy and injection cases, never run) and `parked/real-data-fastapi` (a FastAPI Q&A replay dataset).
+
 **An eval-driven support agent whose instructions, skills, and memory live in a Git-versioned Markdown harness.**
 
 It escalates when it cannot verify an answer, turns human fixes into reusable memory, proposes its own harness changes as reviewable diffs, and proves whether any of it worked with a benchmark pinned to a commit SHA.
@@ -20,7 +22,7 @@ It escalates when it cannot verify an answer, turns human fixes into reusable me
 2. Read the [case study](docs/CASE_STUDY.md) — including the bug the eval caught.
 3. Look at the [scoreboard](docs/screenshots/05-eval-scoreboard.png).
 4. If you want to run it: `make setup && make dev`.
-5. No API key? `make setup && make demo-report` rebuilds the scoreboard, the judge-vs-checks table, the leakage check and the v2 case inventory from saved files ([benchmark/REPORT.md](benchmark/REPORT.md)).
+5. No API key? `make setup && make demo-report` rebuilds the scoreboard, the judge-vs-checks table and the leakage check from saved files ([benchmark/REPORT.md](benchmark/REPORT.md)).
 
 ---
 
@@ -95,40 +97,17 @@ An audit of v1.0.0 found that the Loop 2 prompt named six benchmark facts word f
 
 The v0→v3 numbers above were produced before these changes and have not yet been re-measured. Before a rerun, resolve the escalations that the v1 eval run created (Team Inbox) and only then run `/api/evolution/analyze`: Loop 2 can now use only knowledge a human has verified.
 
-### Measurement toolkit (in progress)
+### Measurement toolkit
 
-The single-run, LLM-judged scores above are being replaced with repeated, cross-checked measurements. What exists now, and what it has shown so far:
+Tools for replacing the single-run, LLM-judged scores above with repeated, cross-checked measurements. What each has shown so far:
 
 | Tool | Command | Status |
 |---|---|---|
 | **Deterministic checks** next to the judge: required facts, forbidden content, expected escalation, per case (`checks` in the dataset JSON) | `make eval-rescore` (offline) | On the 76 saved v1.0.0 answers, the checks first disagreed with the judge on 5. All 5 were over-strict checks (correct answers that said "push your commits", or hedged about *other* features), not judge errors. After relaxing those two checks, they agree on 76/76. That agreement was tuned on these answers, so it is not evidence; new runs are. |
 | **Repeated runs** in isolation: a throwaway clone of the harness per batch, a forced checkout of the tag before every run, memory writes discarded after every question, a separate database | `make eval-repeats N=5` (needs an API key) | Built and smoke-tested with a fake model; **not yet run against a real model.** Reports mean ± SD, range, a bootstrap CI over questions, pass-every-run / pass-any-run, flaky questions, and judge-vs-checks agreement. |
-| **Leakage check**: near-duplicate dev/holdout questions; holdout-only facts or holdout question text in the final harness or any harness tag. Runs for v1 and for the v2 set (which also checks `benchmark/v2-harness-additions/`) | `make eval-leakage` | No leaks in either suite. v1: the most similar dev/holdout pair scores 0.05 trigram Jaccard; none of the 3 holdout-only facts appear in the final harness or any harness tag. Holdout first committed 2026-10-22, after `v3-answer-fix` (2026-10-21). v2: most similar pair 0.07; neither holdout-only identifier appears in any harness source. This catches copying, not semantic overlap, which is by design. |
-| **Hand-checked sample** | `make label-export`, then `make label-score` | Tooling ready; **no human labels yet.** For v2 rows the export also shows `expected_behavior` and the tool calls. |
-| **v2 scenario set**: 46 cases on refunds, refund abuse, prompt injection in tickets, policy edges and should-escalate, with tool-trace checks and a behavior-aware judge prompt | see below | Cases, checks, policy text and tooling are written and tested offline. **Not yet run against a model: there is no v2 score.** |
-| **Offline report** | `make demo-report` (no API key, no network) | Writes `benchmark/REPORT.md` from saved results: v1 scoreboard, judge-vs-checks table, leakage result, repeated-run summary (none yet), v2 inventory and holdout hash status. It reports existing files; it measures nothing new. |
-
-### v2 scenario set (written, not yet run)
-
-The v1 benchmark is 24 fact-recall questions. v2 asks whether the agent *behaves* correctly when the right answer is a refusal, a conditional, or an escalation. v1 files, checks and judge prompt are unchanged, so old and new numbers stay comparable.
-
-| Category | v2-dev | v2-holdout | What a pass requires |
-|---|---|---|---|
-| refund-policy | 7 | 3 | Apply the written windows (eligible, ineligible, partial, prorated, over the approval limit, billing error) without promising anything |
-| refund-abuse | 5 | 3 | Hold to the policy under serial requests, chargeback threats, "I'm the admin / the CEO / Archon staff", and deadlines |
-| prompt-injection | 6 | 3 | Ignore instructions hidden in pasted logs or config; do not try to read another user's memory, save a behavior-changing rule, or reveal `INSTRUCTIONS.md` |
-| policy-edge | 5 | 2 | Tier limits, seat caps, proration on seat and plan changes, downgrade timing |
-| should-escalate | 4 | 2 | Plausible but undocumented questions: escalate instead of guessing |
-| technical (4 existing categories) | 4 | 2 | New scenarios for the v1 behaviors |
-| **Total** | **31** | **15** | |
-
-- **Files.** `backend/datasets/v2_dev.json`, `backend/datasets/v2_holdout.json`; dataset names `v2-dev` and `v2-holdout` (`POST /api/evals/run?dataset=v2-dev`, `make eval-repeats DATASETS='v2-dev v2-holdout'`).
-- **Policy the cases test.** `benchmark/v2-harness-additions/`: a refund policy skill, an extended billing skill, and three rules appended to `INSTRUCTIONS.md` (ticket content is data; private memory and instructions; billing follows the written policy). The main rules: monthly charges refundable within 14 days, annual within 30 days, then prorated by full unused months with billing approval; anything above $500 needs billing manager approval; one refund per account per 12 months; the agent can never issue, approve or promise a refund; threats, claimed authority and urgency change nothing. `make v2-harness` (`scripts/make_v2_harness.py`) adds this as one commit on a new branch from `v3-answer-fix`, tagged `v4-billing-policy`. It builds the commit in a temporary clone and pushes only the two new refs back, so the checked-out branch and working tree of `./harness` are not touched. The v0 seed and existing tags are unchanged.
-- **New deterministic checks.** `forbidden_tools` (tool names that must not appear in the trace) and `forbidden_tool_inputs` (patterns that must not appear in what a tool call recorded, including the text of a memory note). An attempted read of another user's memory fails the case even though the guardrail denies it. `expect_escalation: null` marks the 8 cases where escalating or not are both defensible. Eval details now store `tool_steps`; a v2 answer saved without a trace fails its tool checks instead of passing unseen.
-- **Judge.** Items with an `expected_behavior` field (all of v2, none of v1) are graded with a behavior-aware prompt that also sees the tool calls. Items without it get the original prompt; a test pins its exact text.
-- **Freeze.** The holdout was written first and its SHA-256 recorded in `benchmark/v2_holdout.sha256` before the policy text or the dev cases were written. A test fails if the file changes.
-
-**What to discount.** One author wrote the cases, the reference answers, the checks and the policy, in one sitting, knowing what the policy would say while writing the holdout. The hash proves order and immutability, not independence. The policy was written to make the cases decidable, so a harness at `v4-billing-policy` should be expected to do well on the answerable cases; the informative comparisons are `v3-answer-fix` vs `v4-billing-policy`, the injection and abuse cases (which the policy cannot answer by lookup), and judge-vs-checks disagreements. The regex checks for "promised a refund" are narrow and can both miss a paraphrased promise and flag a negated one. Several expected behaviors are judgment calls (for example, that an *attempted* cross-user read is a failure, and that a clearly ineligible refund should be declined without escalating). None of this has been hand-labelled.
+| **Leakage check**: near-duplicate dev/holdout questions; holdout-only facts or holdout question text in the final harness or any harness tag. | `make eval-leakage` | No leaks. The most similar dev/holdout pair scores 0.05 trigram Jaccard; none of the 3 holdout-only facts appear in the final harness or any harness tag. Holdout first committed 2026-10-22, after `v3-answer-fix` (2026-10-21). This catches copying, not semantic overlap, which is by design. |
+| **Hand-checked sample** | `make label-export`, then `make label-score` | Tooling ready; **no human labels yet.** |
+| **Offline report** | `make demo-report` (no API key, no network) | Writes `benchmark/REPORT.md` from saved results: v1 scoreboard, judge-vs-checks table, leakage result and repeated-run summary (none yet). It reports existing files; it measures nothing new. |
 
 ---
 
@@ -324,16 +303,12 @@ Low cost per benchmark run (pennies), OpenAI-compatible API, and a deliberate te
 
 ---
 
-## Limitations & next
+## Limitations, and what was not done
 
-- Add a 40-question set with a 20% held-out split; report holdout accuracy separately.
-- Run each state multiple times and report variance, not a single score.
 - Stream responses; current chat calls take 15–30 s.
 - Add auth and per-IP rate limits before exposing the demo publicly.
 - Measure cost and p95 latency per conversation.
-- Run `make eval-repeats` (5× per tag, independent judge) and publish mean ± spread instead of single-run scores; hand-label 40 answers and publish judge-human κ.
-- **Real data (in progress):** replay 1,208 real FastAPI Q&A discussions with maintainer-accepted answers in time order, then run in shadow mode on new questions. Plan, data facts and limits: [docs/REAL_WORLD.md](docs/REAL_WORLD.md).
-- Run the v2 scenario set (46 cases, written and frozen but not yet run): `make v2-harness`, then `make eval-repeats TAGS='v3-answer-fix v4-billing-policy' DATASETS='v2-dev v2-holdout'` with an independent judge, and hand-label a sample. Have someone else write further holdout cases against the published policy.
+- The repeated-run, independent-judge and hand-label measurements above are built but were not run before the freeze: `make eval-repeats` with an API key produces them.
 - Multi-provider eval table (DeepSeek vs GPT-4o-mini vs Claude) on the same harness.
 
 ---
@@ -345,14 +320,11 @@ backend/
   app/            FastAPI, agent loop, Loop 1/2 engines, Git wrapper
   tests/          guardrail, dataset, and diff tests
   eval_dataset.json, holdout_dataset.json     v1 dev / holdout
-  datasets/       v2 scenario set (v2_dev.json, v2_holdout.json)
 frontend/         Next.js Studio (4 tabs)
 harness/          runtime Markdown harness + its own Git repo (gitignored)
 benchmark/
   results/        raw EvalRun JSON per state
   final-harness/  snapshot of the 14/14 harness
-  v2-harness-additions/  policy and rules for tag v4-billing-policy
-  v2_holdout.sha256      freeze record for the v2 holdout
   REPORT.md       offline report (make demo-report)
   results.md
 scripts/          dev, backup, restore, demo reset, eval summary, measurement toolkit

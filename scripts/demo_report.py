@@ -13,19 +13,15 @@ from __future__ import annotations
 
 import argparse
 import glob
-import json
-import subprocess
 import sys
-from collections import Counter
 from pathlib import Path
 
 import check_leakage
 import rescore_deterministic
 import run_repeats
 import summarize_eval
-from eval_stats import DATASETS, ROOT, V2_HOLDOUT_HASH_FILE, file_sha256, load_run, recorded_sha256
+from eval_stats import ROOT, load_run
 
-V4_TAG = "v4-billing-policy"
 CHECK_KEYS = ["required", "forbidden", "forbidden_tools", "forbidden_tool_inputs"]
 
 
@@ -87,51 +83,6 @@ def repeats_section(repeats_dir: Path) -> list[str]:
     return lines + [run_repeats.summary_markdown(paths).split("\n", 2)[2]]
 
 
-def _tag_exists(harness_repo: Path | None, tag: str) -> bool | None:
-    if not harness_repo or not (harness_repo / ".git").exists():
-        return None
-    done = subprocess.run(["git", "-C", str(harness_repo), "tag", "-l", tag], capture_output=True, text=True)
-    return tag in done.stdout.split()
-
-
-def v2_inventory_section(runs: list[dict], harness_repo: Path | None) -> list[str]:
-    dev = json.loads(DATASETS["v2-dev"].read_text(encoding="utf-8"))
-    holdout = json.loads(DATASETS["v2-holdout"].read_text(encoding="utf-8"))
-    dev_counts, holdout_counts = Counter(i["category"] for i in dev), Counter(i["category"] for i in holdout)
-    lines = ["## 5. v2 scenario set (inventory only)", ""]
-    v2_runs = [r for r in runs if r["dataset"].startswith("v2-")]
-    if v2_runs:
-        lines.append(f"Saved v2 runs found: {len(v2_runs)} (scored in sections 2 and 4).")
-    else:
-        lines.append("**No saved v2 runs: this set has not been run against a model, so there is no v2 score.**")
-    lines += ["", "| Category | v2-dev | v2-holdout | Total |", "|---|---|---|---|"]
-    for category in sorted(set(dev_counts) | set(holdout_counts)):
-        d, h = dev_counts[category], holdout_counts[category]
-        lines.append(f"| {category} | {d} | {h} | {d + h} |")
-    lines.append(f"| **all** | **{len(dev)}** | **{len(holdout)}** | **{len(dev) + len(holdout)}** |")
-    lines.append("")
-
-    lines += ["| Check type | Cases using it (dev) | Cases using it (holdout) |", "|---|---|---|"]
-    for key in CHECK_KEYS:
-        lines.append(f"| `{key}` | {sum(bool(i['checks'].get(key)) for i in dev)} | {sum(bool(i['checks'].get(key)) for i in holdout)} |")
-    for label, value in (("expect_escalation: true", True), ("expect_escalation: false", False), ("expect_escalation: null (either)", None)):
-        lines.append(
-            f"| `{label}` | {sum(i['checks'].get('expect_escalation') is value for i in dev)} "
-            f"| {sum(i['checks'].get('expect_escalation') is value for i in holdout)} |"
-        )
-    lines.append("")
-
-    actual, recorded = file_sha256(DATASETS["v2-holdout"]), recorded_sha256()
-    status = "matches the recorded hash" if actual == recorded else f"**DOES NOT MATCH** the recorded hash `{recorded}`"
-    lines.append(f"Holdout freeze: sha256 `{actual}` {status} (`{V2_HOLDOUT_HASH_FILE.relative_to(ROOT).as_posix()}`).")
-    tag = _tag_exists(harness_repo, V4_TAG)
-    tag_text = {None: "no harness repo found to check", True: "present", False: "not created yet (`make v2-harness`)"}[tag]
-    lines.append(f"Harness tag `{V4_TAG}` (the policy the answerable v2 cases need): {tag_text}.")
-    lines.append("The cases, their checks and the policy text were written by one author; see README, \"v2 scenario set\".")
-    lines.append("")
-    return lines
-
-
 def build_report(results_dir: Path, repeats_dir: Path, harness_repo: Path | None) -> str:
     saved = eval_runs(results_dir)
     lines = [
@@ -144,7 +95,6 @@ def build_report(results_dir: Path, repeats_dir: Path, harness_repo: Path | None
     lines += rescore_section(saved)
     lines += leakage_section(harness_repo)
     lines += repeats_section(repeats_dir)
-    lines += v2_inventory_section(saved + eval_runs(repeats_dir), harness_repo)
     return "\n".join(lines).rstrip() + "\n"
 
 

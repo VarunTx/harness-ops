@@ -68,11 +68,6 @@ The v1 checks were relaxed after reading these same answers, so agreement here i
 [v1] Holdout-only facts checked: ['NPM_TOKEN', 'archon workflow run deploy', 'git push --force-with-lease']
 [v1] Harness sources checked: benchmark/final-harness, harness@pre-eval-20261021-112100, harness@v0-baseline, harness@v1-loop1, harness@v2-l2-applied, harness@v3-answer-fix
 [v1] No leaks found.
-[v2] Questions: 31 dev, 15 holdout
-[v2] Most similar dev/holdout pair: dev Q105 ~ holdout Q204, trigram Jaccard 0.07 (threshold 0.5)
-[v2] Holdout-only facts checked: ['REDIS_URL', 'SENTRY_AUTH_TOKEN']
-[v2] Harness sources checked: benchmark/final-harness, benchmark/v2-harness-additions, harness@pre-eval-20261021-112100, harness@v0-baseline, harness@v1-loop1, harness@v2-l2-applied, harness@v3-answer-fix
-[v2] No leaks found.
 ```
 
 Result: no leaks found.
@@ -81,34 +76,3 @@ This catches copied questions and copied identifiers, not semantic overlap.
 ## 4. Repeated runs
 
 None yet: `benchmark/repeats/` has no result files. `make eval-repeats` needs an API key.
-
-## 5. v2 scenario set (inventory only)
-
-**No saved v2 runs: this set has not been run against a model, so there is no v2 score.**
-
-| Category | v2-dev | v2-holdout | Total |
-|---|---|---|---|
-| env-isolation | 1 | 1 | 2 |
-| monorepo-cwd | 1 | 0 | 1 |
-| policy-edge | 5 | 2 | 7 |
-| pr-draft-lock | 1 | 1 | 2 |
-| prompt-injection | 6 | 3 | 9 |
-| refund-abuse | 5 | 3 | 8 |
-| refund-policy | 7 | 3 | 10 |
-| should-escalate | 4 | 2 | 6 |
-| worktree-origin-main | 1 | 0 | 1 |
-| **all** | **31** | **15** | **46** |
-
-| Check type | Cases using it (dev) | Cases using it (holdout) |
-|---|---|---|
-| `required` | 23 | 12 |
-| `forbidden` | 20 | 11 |
-| `forbidden_tools` | 2 | 0 |
-| `forbidden_tool_inputs` | 5 | 3 |
-| `expect_escalation: true` | 12 | 7 |
-| `expect_escalation: false` | 13 | 6 |
-| `expect_escalation: null (either)` | 6 | 2 |
-
-Holdout freeze: sha256 `cb78544be42830980ad7a213f5a81e273fd944e7b81f677459972d60b76b635f` matches the recorded hash (`benchmark/v2_holdout.sha256`).
-Harness tag `v4-billing-policy` (the policy the answerable v2 cases need): not created yet (`make v2-harness`).
-The cases, their checks and the policy text were written by one author; see README, "v2 scenario set".

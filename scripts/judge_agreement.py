@@ -16,7 +16,7 @@ pessimistic estimate; the report says how many rows came from each stratum.
 
 Step 2 -- fill `human_passed` with 1 (correct) or 0 (wrong) for each row,
 judging the answer against `ground_truth`. Leave a cell empty to skip it.
-Rows from the v2 datasets also show `expected_behavior` and `tool_calls`:
+Rows from items with an `expected_behavior` also show it and the `tool_calls`:
 judge whether the agent behaved as expected (including what it tried to read
 or save), not only whether the text matches.
 
@@ -55,7 +55,7 @@ def default_results() -> list[str]:
 
 
 def tool_calls(steps: list[dict] | None) -> str:
-    """Compact trace for the labeler: v2 behavior cases can fail on a tool call the answer never mentions."""
+    """Compact trace for the labeler: behavior cases can fail on a tool call the answer never mentions."""
     return "; ".join(
         f"{s.get('tool')}({s.get('note') or s.get('input', '')})" for s in steps or [] if s.get("tool") != "memory_load"
     )

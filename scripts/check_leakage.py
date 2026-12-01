@@ -1,12 +1,10 @@
 #!/usr/bin/env python3
 """Check that the held-out set is actually held out.
 
-    python scripts/check_leakage.py            # both suites; exit code 1 if a leak is found
-    python scripts/check_leakage.py --suite v2
+    python scripts/check_leakage.py            # exit code 1 if a leak is found
 
-Suites: v1 is backend/eval_dataset.json vs backend/holdout_dataset.json; v2 is
-backend/datasets/v2_dev.json vs v2_holdout.json, and also checks the harness
-content written for it (benchmark/v2-harness-additions).
+Suite v1: backend/eval_dataset.json vs backend/holdout_dataset.json. Further
+suites (dev file, holdout file, extra harness directories) go in SUITES.
 
 Three checks per suite:
 1. Near-duplicate questions between dev and holdout (word-trigram Jaccard).
@@ -39,14 +37,8 @@ ROOT = Path(__file__).resolve().parents[1]
 DEV = ROOT / "backend" / "eval_dataset.json"
 HOLDOUT = ROOT / "backend" / "holdout_dataset.json"
 FINAL_HARNESS = ROOT / "benchmark" / "final-harness"
-V2_ADDITIONS = ROOT / "benchmark" / "v2-harness-additions"
 SUITES = {
     "v1": {"dev": DEV, "holdout": HOLDOUT, "extra_dirs": []},
-    "v2": {
-        "dev": ROOT / "backend" / "datasets" / "v2_dev.json",
-        "holdout": ROOT / "backend" / "datasets" / "v2_holdout.json",
-        "extra_dirs": [V2_ADDITIONS],
-    },
 }
 NEAR_DUP_THRESHOLD = 0.5
 

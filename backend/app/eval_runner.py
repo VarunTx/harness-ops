@@ -13,10 +13,6 @@ BACKEND_DIR = Path(__file__).resolve().parents[1]
 DATASETS = {
     "dev": BACKEND_DIR / "eval_dataset.json",
     "holdout": BACKEND_DIR / "holdout_dataset.json",
-    # v2 scenario set: refunds, abuse, prompt injection, policy edges, should-escalate.
-    # Its answerable policy cases need the harness at tag v4-billing-policy (scripts/make_v2_harness.py).
-    "v2-dev": BACKEND_DIR / "datasets" / "v2_dev.json",
-    "v2-holdout": BACKEND_DIR / "datasets" / "v2_holdout.json",
 }
 
 
