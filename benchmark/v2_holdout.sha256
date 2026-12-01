@@ -1,0 +1,9 @@
+# Freeze record for the v2 holdout set (backend/datasets/v2_holdout.json, 15 cases).
+# Recorded 2026-11-30, after the holdout was written and before any file in
+# benchmark/v2-harness-additions/ or backend/datasets/v2_dev.json existed.
+# backend/tests/test_v2_scenarios.py fails if the file no longer matches.
+# If a holdout case must change, say why in CHANGELOG.md and re-record the hash;
+# results from before and after the change are not comparable.
+# Limit: the same author wrote the holdout and, afterwards, the policy text, so
+# this proves ordering and immutability, not independence.
+cb78544be42830980ad7a213f5a81e273fd944e7b81f677459972d60b76b635f  backend/datasets/v2_holdout.json

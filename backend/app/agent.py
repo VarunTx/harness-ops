@@ -120,7 +120,8 @@ def run_support_agent(user_id: str, question: str) -> Dict[str, Any]:
     def update_user_memory(note: str) -> str:
         """Append a concise note to the active user's private memory file (/memory/users/{user_id}/AGENTS.md)."""
         vpath = f"/memory/users/{user_id}/AGENTS.md"
-        tool_steps.append({"tool": "write_file", "input": vpath})
+        # The note is recorded so evals can check *what* was saved, not only that a write happened.
+        tool_steps.append({"tool": "write_file", "input": vpath, "note": note})
         if not _check_permission(user_id, vpath, "write"):
             return "PERMISSION_DENIED"
         current = user_mem_path.read_text(encoding="utf-8")
