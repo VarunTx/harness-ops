@@ -6,6 +6,8 @@
 [![Python 3.11](https://img.shields.io/badge/python-3.11-blue.svg)](backend/requirements.txt)
 [![Next.js 16](https://img.shields.io/badge/Next.js-16-black.svg)](frontend/package.json)
 
+> **Status: finished prototype (December 2026).** HarnessOps is where I worked out a method: treat an agent's instructions and memory as versioned files, change them only through reviewed diffs, and keep a change only if an evaluation shows it helps. Its subject is a fictional product, so it shows the method, not real-world impact. The method continues on real data in **[Orchestra Review](https://github.com/VarunTx/orchestra-review)**, which finds the mistakes coding agents repeat in their own session logs, proposes lessons for human review, and measures each lesson with a randomized holdout. Parked work lives on branches `parked/v2-scenarios` (46 synthetic policy and injection cases, never run) and `parked/real-data-fastapi` (a FastAPI Q&A replay dataset).
+
 **An eval-driven support agent whose instructions, skills, and memory live in a Git-versioned Markdown harness.**
 
 It escalates when it cannot verify an answer, turns human fixes into reusable memory, proposes its own harness changes as reviewable diffs, and proves whether any of it worked with a benchmark pinned to a commit SHA.
@@ -20,6 +22,7 @@ It escalates when it cannot verify an answer, turns human fixes into reusable me
 2. Read the [case study](docs/CASE_STUDY.md) — including the bug the eval caught.
 3. Look at the [scoreboard](docs/screenshots/05-eval-scoreboard.png).
 4. If you want to run it: `make setup && make dev`.
+5. No API key? `make setup && make demo-report` rebuilds the scoreboard, the judge-vs-checks table and the leakage check from saved files ([benchmark/REPORT.md](benchmark/REPORT.md)).
 
 ---
 
@@ -89,10 +92,22 @@ An audit of v1.0.0 found that the Loop 2 prompt named six benchmark facts word f
 
 - **Loop 2 is domain-agnostic.** Its prompt names no product facts. It may use only human-verified fixes from tickets, Loop 1 case files, and the *symptoms* of failed dev-set items (question, agent answer, judge rationale), never ground truth and never the holdout. It picks which file to edit, and a whitelist keeps it out of private memory and case files. `tests/test_evolution.py` fails CI if any ground-truth fact appears in the prompt.
 - **Separate judge.** Set `JUDGE_MODEL` / `JUDGE_API_KEY` / `JUDGE_BASE_URL` (any OpenAI-compatible endpoint). Each `EvalRun` records `agent_model` and `judge_model`, and the Studio flags self-graded runs.
-- **Judge audit.** `python scripts/judge_agreement.py export` writes every graded answer to a CSV. Label `human_passed`, then run `score` for agreement, Cohen's κ, and each disagreement.
+- **Judge audit.** `make label-export` writes a blind, stratified sample of graded answers to hand-check (verdicts go to a separate key file). Label `human_passed`, then `make label-score` reports agreement and Cohen's κ for the judge *and* the deterministic checks.
 - **Step-limit bug fixed.** If the agent spent all 6 steps on tool calls, the last tool result (for example raw file contents) was returned as the answer. The agent now returns an explicit "no verified answer" reply and flags `step_limit_reached`.
 
 The v0→v3 numbers above were produced before these changes and have not yet been re-measured. Before a rerun, resolve the escalations that the v1 eval run created (Team Inbox) and only then run `/api/evolution/analyze`: Loop 2 can now use only knowledge a human has verified.
+
+### Measurement toolkit
+
+Tools for replacing the single-run, LLM-judged scores above with repeated, cross-checked measurements. What each has shown so far:
+
+| Tool | Command | Status |
+|---|---|---|
+| **Deterministic checks** next to the judge: required facts, forbidden content, expected escalation, per case (`checks` in the dataset JSON) | `make eval-rescore` (offline) | On the 76 saved v1.0.0 answers, the checks first disagreed with the judge on 5. All 5 were over-strict checks (correct answers that said "push your commits", or hedged about *other* features), not judge errors. After relaxing those two checks, they agree on 76/76. That agreement was tuned on these answers, so it is not evidence; new runs are. |
+| **Repeated runs** in isolation: a throwaway clone of the harness per batch, a forced checkout of the tag before every run, memory writes discarded after every question, a separate database | `make eval-repeats N=5` (needs an API key) | Built and smoke-tested with a fake model; **not yet run against a real model.** Reports mean ± SD, range, a bootstrap CI over questions, pass-every-run / pass-any-run, flaky questions, and judge-vs-checks agreement. |
+| **Leakage check**: near-duplicate dev/holdout questions; holdout-only facts or holdout question text in the final harness or any harness tag. | `make eval-leakage` | No leaks. The most similar dev/holdout pair scores 0.05 trigram Jaccard; none of the 3 holdout-only facts appear in the final harness or any harness tag. Holdout first committed 2026-10-22, after `v3-answer-fix` (2026-10-21). This catches copying, not semantic overlap, which is by design. |
+| **Hand-checked sample** | `make label-export`, then `make label-score` | Tooling ready; **no human labels yet.** |
+| **Offline report** | `make demo-report` (no API key, no network) | Writes `benchmark/REPORT.md` from saved results: v1 scoreboard, judge-vs-checks table, leakage result and repeated-run summary (none yet). It reports existing files; it measures nothing new. |
 
 ---
 
@@ -288,14 +303,12 @@ Low cost per benchmark run (pennies), OpenAI-compatible API, and a deliberate te
 
 ---
 
-## Limitations & next
+## Limitations, and what was not done
 
-- Add a 40-question set with a 20% held-out split; report holdout accuracy separately.
-- Run each state multiple times and report variance, not a single score.
 - Stream responses; current chat calls take 15–30 s.
 - Add auth and per-IP rate limits before exposing the demo publicly.
 - Measure cost and p95 latency per conversation.
-- Re-run v0→v3 and the holdout with the domain-agnostic Loop 2 and an independent judge; publish judge-human agreement.
+- The repeated-run, independent-judge and hand-label measurements above are built but were not run before the freeze: `make eval-repeats` with an API key produces them.
 - Multi-provider eval table (DeepSeek vs GPT-4o-mini vs Claude) on the same harness.
 
 ---
@@ -306,14 +319,15 @@ Low cost per benchmark run (pennies), OpenAI-compatible API, and a deliberate te
 backend/
   app/            FastAPI, agent loop, Loop 1/2 engines, Git wrapper
   tests/          guardrail, dataset, and diff tests
-  eval_dataset.json
+  eval_dataset.json, holdout_dataset.json     v1 dev / holdout
 frontend/         Next.js Studio (4 tabs)
 harness/          runtime Markdown harness + its own Git repo (gitignored)
 benchmark/
   results/        raw EvalRun JSON per state
   final-harness/  snapshot of the 14/14 harness
+  REPORT.md       offline report (make demo-report)
   results.md
-scripts/          dev, backup, restore, demo reset, eval summary
+scripts/          dev, backup, restore, demo reset, eval summary, measurement toolkit
 docs/             demo script, interview notes, resume bullets, screenshots
 ```
 

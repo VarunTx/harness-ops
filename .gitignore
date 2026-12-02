@@ -25,3 +25,7 @@ frontend/AGENTS.md
 
 # OS
 .DS_Store
+
+# Real-world replay data: discussion text is other people's writing; only manifests are committed
+data/*/raw.jsonl
+data/*/replay.jsonl

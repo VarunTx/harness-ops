@@ -53,6 +53,7 @@ class EvalRun(SQLModel, table=True):
     total_questions: int = Field(default=14)
     passed_count: int
     accuracy_pct: float
+    det_passed_count: Optional[int] = Field(default=None)
     agent_model: Optional[str] = Field(default=None)
     judge_model: Optional[str] = Field(default=None)
     details_json: str = Field(default="[]")

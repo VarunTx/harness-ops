@@ -1,9 +1,13 @@
+import os
 from pathlib import Path
 from sqlalchemy import inspect, text
 from sqlmodel import SQLModel, Session, create_engine, select
 from app.models import EscalationTicket
 
-DB_PATH = Path(__file__).resolve().parents[1] / "harness_ops.db"
+# HARNESSOPS_DB lets repeated eval runs use their own database instead of the demo one.
+DB_PATH = Path(
+    os.getenv("HARNESSOPS_DB") or Path(__file__).resolve().parents[1] / "harness_ops.db"
+)
 engine = create_engine(
     f"sqlite:///{DB_PATH}", connect_args={"check_same_thread": False}
 )
@@ -14,6 +18,7 @@ _EVALRUN_ADDED_COLUMNS = [
     ("dataset", "VARCHAR NOT NULL DEFAULT 'dev'"),
     ("agent_model", "VARCHAR"),
     ("judge_model", "VARCHAR"),
+    ("det_passed_count", "INTEGER"),
 ]
 
 

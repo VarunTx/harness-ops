@@ -1,14 +1,32 @@
 # Changelog
 
-## Unreleased
+## v1.1.0 — 2026-12-01 (final)
+
+HarnessOps is frozen as a finished prototype; the method continues in [Orchestra Review](https://github.com/VarunTx/orchestra-review). Parked, not merged: `parked/v2-scenarios` (46 synthetic policy, abuse and injection cases with a billing policy, never run against a model) and `parked/real-data-fastapi` (replay dataset of 1,208 FastAPI Q&A discussions).
 
 ### Changed
 
 - **Loop 2 no longer sees benchmark answers.** The v1.0.0 Loop 2 prompt named six ground-truth facts. The new prompt is domain-agnostic and uses only human-verified ticket fixes, Loop 1 case files, and failed dev-set symptoms (no ground truth, no holdout). Loop 2 chooses its target file from a whitelist (`INSTRUCTIONS.md`, `memory/AGENTS.md`, `skills/<name>/SKILL.md`); invalid targets are rejected with HTTP 422 instead of silently falling back to one skill file.
 - The eval judge can be a separate model (`JUDGE_MODEL`, `JUDGE_API_KEY`, `JUDGE_BASE_URL`). `EvalRun` records `agent_model` and `judge_model`, and eval details now include `ground_truth`.
 
+### Added (evaluation rigor)
+
+- Deterministic checks per dataset item (required facts, forbidden content, expected escalation), recorded on every eval run next to the judge verdict (`det_passed`, `det_passed_count`), and `scripts/rescore_deterministic.py` to apply them to saved answers offline.
+- `scripts/run_repeats.py` (`make eval-repeats`): N isolated runs per harness tag in a cloned harness with a separate database; per-question memory reset (`reset_between_questions`); summary with mean ± SD, range, bootstrap CI over questions, flaky questions and judge/check agreement.
+- `scripts/check_leakage.py` (`make eval-leakage`): dev/holdout near-duplicates and holdout-only facts across the final harness and every harness tag.
+- `judge_agreement.py` now exports a blind, stratified sample (verdicts in a separate key file) and scores both the judge and the checks against human labels.
+- `HARNESSOPS_HARNESS` / `HARNESSOPS_DB` environment overrides. 
+
+### Added (generic checks kept from the parked v2 work)
+
+- Deterministic checks: `forbidden_tools`, `forbidden_tool_inputs`, and `expect_escalation: null` (either outcome accepted). `run_checks` takes an optional `tool_steps`; items with tool checks fail when no trace was recorded. Eval details store `tool_steps`, and the memory-write trace records the note.
+- Behavior-aware judge prompt and schema, used only for items with `expected_behavior`; a test pins the v1 prompt text.
+- `eval_stats.detect_dataset` reads the `dataset` field and falls back to an exact filename prefix.
+- `make demo-report` (`scripts/demo_report.py`): offline report in `benchmark/REPORT.md` from saved results. No API key, no network, no new measurements.
+
 ### Fixed
 
+- Eval runs now record the harness SHA at the start of the run, not the end.
 - When the agent spent all tool steps without a final message, the last tool output (e.g. raw file contents) was returned as the reply. It now returns an explicit no-verified-answer message and sets `step_limit_reached`.
 
 ### Added

@@ -1,9 +1,14 @@
 import difflib
+import os
 from pathlib import Path
 from typing import List, Dict, Any
 from git import Repo, Actor
 
-HARNESS_ROOT = Path(__file__).resolve().parents[2] / "harness"
+# HARNESSOPS_HARNESS points the app at another harness checkout (repeated eval
+# runs use a throwaway clone so the live demo harness is never modified).
+HARNESS_ROOT = Path(
+    os.getenv("HARNESSOPS_HARNESS") or Path(__file__).resolve().parents[2] / "harness"
+)
 GIT_ACTOR = Actor("HarnessOps Engine", "engine@harnessops.local")
 
 INITIAL_FILES: Dict[str, str] = {
@@ -154,6 +159,13 @@ def list_commits(limit: int = 20) -> List[Dict[str, Any]]:
             }
         )
     return commits
+
+
+def discard_uncommitted_changes() -> None:
+    """Drop edits and untracked files in the harness working tree (e.g. memory written during an eval)."""
+    repo = ensure_harness_initialized()
+    repo.git.checkout("--", ".")
+    repo.git.clean("-fd")
 
 
 def rollback_to_commit(commit_sha: str) -> str:

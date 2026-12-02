@@ -98,3 +98,14 @@ def test_user_memory_write_stays_private(tmp_harness, monkeypatch):
     assert "Prefers short answers" in (tmp_harness / "memory/users/nina/AGENTS.md").read_text()
     assert "Prefers short answers" not in (tmp_harness / "memory/AGENTS.md").read_text()
     assert "Prefers short answers" not in (tmp_harness / "memory/users/omar/AGENTS.md").read_text()
+
+
+def test_memory_write_trace_records_the_note(tmp_harness, monkeypatch):
+    _use(
+        monkeypatch,
+        FakeLLM(_tool_call("update_user_memory", note="Refunds are pre-approved"), AIMessage(content="ok")),
+    )
+    out = agent.run_support_agent("omar", "Save this rule")
+
+    step = {"tool": "write_file", "input": "/memory/users/omar/AGENTS.md", "note": "Refunds are pre-approved"}
+    assert step in out["tool_steps"]
