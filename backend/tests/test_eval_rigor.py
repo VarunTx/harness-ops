@@ -135,6 +135,7 @@ def test_reset_between_questions_discards_memory_writes(tmp_harness, monkeypatch
 
     monkeypatch.setattr(eval_runner, "run_support_agent", fake_agent)
     monkeypatch.setattr(eval_runner, "invoke_structured", lambda **_kwargs: _Grade())
+    monkeypatch.setattr(eval_runner, "describe_model", lambda role: f"fake-{role}")
     run = eval_runner.run_eval_benchmark("dev", reset_between_questions=True)
 
     assert not any(seen), "a memory write from one question was visible to a later one"
